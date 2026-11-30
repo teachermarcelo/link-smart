@@ -1,0 +1,420 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'marcellospropaganda@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 64 && slug.matches('^[a-z0-9][a-z0-9\\-_]{1,63}$');
+    }
+
+    function isValidHttpUrl(url, maxLen) {
+      return url is string && url.size() >= 8 && url.size() <= maxLen && url.matches('^https?://.+');
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'photoURL', 'role', 'plan',
+        'customDomain', 'lgpdConsentAt', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'photoURL', 'role', 'plan',
+        'customDomain', 'lgpdConsentAt', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      && data.displayName is string && data.displayName.size() <= 120
+      && data.photoURL is string && data.photoURL.size() <= 500
+      && data.role in ['user', 'admin']
+      && data.plan in ['free', 'pro', 'enterprise']
+      && data.customDomain is string && data.customDomain.size() <= 120
+      && data.lgpdConsentAt is string && data.lgpdConsentAt.size() <= 64
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'name', 'color', 'description', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'name', 'color', 'description', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+      && data.color is string && data.color.size() >= 4 && data.color.size() <= 20 && data.color.matches('^#[0-9a-fA-F]{3,8}$')
+      && data.description is string && data.description.size() <= 200
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidShortLink(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'slug', 'originalUrl', 'title', 'description',
+        'categoryId', 'isActive', 'expiresAt', 'hasPassword', 'passwordHash',
+        'totalClicks', 'lastClickedAt', 'qrForeground', 'qrBackground',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'slug', 'originalUrl', 'title', 'description',
+        'categoryId', 'isActive', 'expiresAt', 'hasPassword', 'passwordHash',
+        'totalClicks', 'lastClickedAt', 'qrForeground', 'qrBackground',
+        'shortUrl', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && isValidSlug(data.slug)
+      && isValidHttpUrl(data.originalUrl, 2048)
+      && data.title is string && data.title.size() <= 140
+      && data.description is string && data.description.size() <= 500
+      && data.categoryId is string && data.categoryId.size() <= 128
+      && data.isActive is bool
+      && data.expiresAt is string && data.expiresAt.size() <= 64
+      && data.hasPassword is bool
+      && data.passwordHash is string && data.passwordHash.size() <= 256
+      && data.totalClicks is int && data.totalClicks >= 0
+      && data.lastClickedAt is string && data.lastClickedAt.size() <= 64
+      && data.qrForeground is string && data.qrForeground.size() <= 20
+      && data.qrBackground is string && data.qrBackground.size() <= 20
+      && (!('shortUrl' in data) || (data.shortUrl is string && (data.shortUrl.size() == 0 || isValidHttpUrl(data.shortUrl, 256))))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicLink(data) {
+      return data.keys().hasAll([
+        'slug', 'linkId', 'ownerId', 'originalUrl', 'isActive',
+        'expiresAt', 'hasPassword', 'passwordHash', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'slug', 'linkId', 'ownerId', 'originalUrl', 'isActive',
+        'expiresAt', 'hasPassword', 'passwordHash', 'updatedAt'
+      ])
+      && isValidSlug(data.slug)
+      && isValidId(data.linkId)
+      && isValidId(data.ownerId)
+      && isValidHttpUrl(data.originalUrl, 2048)
+      && data.isActive is bool
+      && data.expiresAt is string && data.expiresAt.size() <= 64
+      && data.hasPassword is bool
+      && data.passwordHash is string && data.passwordHash.size() <= 256
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidClickEvent(data) {
+      return data.keys().hasAll([
+        'id', 'linkId', 'slug', 'ownerId', 'clickedAt', 'country', 'city',
+        'device', 'browser', 'os', 'referrer', 'latencyMs', 'cacheStatus',
+        'statusCode', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'linkId', 'slug', 'ownerId', 'clickedAt', 'country', 'city',
+        'device', 'browser', 'os', 'referrer', 'latencyMs', 'cacheStatus',
+        'statusCode', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.linkId)
+      && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64
+      && isValidId(data.ownerId)
+      && data.clickedAt is string && data.clickedAt.size() <= 64
+      && data.country is string && data.country.size() <= 64
+      && data.city is string && data.city.size() <= 80
+      && data.device is string && data.device.size() <= 32
+      && data.browser is string && data.browser.size() <= 48
+      && data.os is string && data.os.size() <= 48
+      && data.referrer is string && data.referrer.size() <= 256
+      && data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 60000
+      && data.cacheStatus in ['REDIS', 'MEMORY', 'ORIGIN']
+      && data.statusCode is int && data.statusCode >= 100 && data.statusCode <= 599
+      && data.createdAt is timestamp;
+    }
+
+    function isValidWebhookConfig(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'name', 'url', 'secret', 'events', 'isActive',
+        'lastTriggeredAt', 'lastStatusCode', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'name', 'url', 'secret', 'events', 'isActive',
+        'lastTriggeredAt', 'lastStatusCode', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+      && isValidHttpUrl(data.url, 500)
+      && data.secret is string && data.secret.size() <= 128
+      && data.events is list && data.events.size() >= 1 && data.events.size() <= 10
+      && data.events[0] is string && data.events[0].size() <= 40
+      && data.events.hasOnly(['link.created', 'link.updated', 'link.deleted', 'link.clicked'])
+      && data.isActive is bool
+      && data.lastTriggeredAt is string && data.lastTriggeredAt.size() <= 64
+      && data.lastStatusCode is int && data.lastStatusCode >= 0 && data.lastStatusCode <= 599
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'action', 'resourceId', 'slug', 'statusCode',
+        'latencyMs', 'cacheStatus', 'details', 'occurredAt', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'action', 'resourceId', 'slug', 'statusCode',
+        'latencyMs', 'cacheStatus', 'details', 'occurredAt', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.action is string && data.action.size() >= 1 && data.action.size() <= 64
+      && data.resourceId is string && data.resourceId.size() <= 128
+      && data.slug is string && data.slug.size() <= 64
+      && data.statusCode is int && data.statusCode >= 0 && data.statusCode <= 599
+      && data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 60000
+      && data.cacheStatus is string && data.cacheStatus.size() <= 16
+      && data.details is string && data.details.size() <= 500
+      && data.occurredAt is string && data.occurredAt.size() <= 64
+      && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'user' || isAdmin());
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'customDomain', 'plan', 'role', 'lgpdConsentAt', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'customDomain', 'plan', 'lgpdConsentAt', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == categoryId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'description', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() && isValidId(categoryId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /links/{linkId} {
+      allow get: if isSignedIn() && isValidId(linkId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(linkId)
+        && isValidShortLink(incoming())
+        && incoming().id == linkId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(linkId)
+        && isValidShortLink(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Full link metadata / customization update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'slug', 'originalUrl', 'title', 'description', 'categoryId',
+            'isActive', 'expiresAt', 'hasPassword', 'passwordHash',
+            'qrForeground', 'qrBackground', 'shortUrl', 'updatedAt'
+          ]) ||
+          // Action: Save resolved short alias URL
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'shortUrl', 'updatedAt'
+          ]) ||
+          // Action: Sync click counters from server analytics
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalClicks', 'lastClickedAt', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(linkId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /public_links/{slug} {
+      // Single-document lookup by exact slug for public HTTP redirect resolution; listing forbidden to prevent scraping
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidSlug(slug)
+        && isValidPublicLink(incoming())
+        && incoming().slug == slug
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidSlug(slug)
+        && isValidPublicLink(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().slug == existing().slug
+        && incoming().linkId == existing().linkId
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'originalUrl', 'isActive', 'expiresAt', 'hasPassword', 'passwordHash', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidSlug(slug) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /clicks/{clickId} {
+      allow get: if isSignedIn() && isValidId(clickId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(clickId)
+        && isValidClickEvent(incoming())
+        && incoming().id == clickId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(clickId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /webhooks/{webhookId} {
+      allow get: if isSignedIn() && isValidId(webhookId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(webhookId)
+        && isValidWebhookConfig(incoming())
+        && incoming().id == webhookId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(webhookId)
+        && isValidWebhookConfig(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit webhook configuration
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'url', 'secret', 'events', 'isActive', 'updatedAt'
+          ]) ||
+          // Action: Record latest delivery telemetry
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'lastTriggeredAt', 'lastStatusCode', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(webhookId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // Connection validation probe collection
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+  }
+}

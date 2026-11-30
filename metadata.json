@@ -1,0 +1,6 @@
+{
+  "name": "LINK SMART",
+  "description": "Plataforma SaaS profissional de encurtamento, personalização, QR Code dinâmico, rastreamento analítico, logs de auditoria e webhooks para links.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
