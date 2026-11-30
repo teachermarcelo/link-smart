@@ -7,7 +7,7 @@ import {
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
-import { ArrowRight, CheckCircle2, KeyRound, Lock, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, KeyRound, Lock, Mail, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase.ts';
 
 interface AuthScreenProps {
@@ -27,6 +27,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
   const [info, setInfo] = useState('');
   const [imgError, setImgError] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setError('');
@@ -77,7 +78,7 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/operation-not-allowed') {
         setError(
-          'O provedor E-mail/Senha ainda não foi ativado neste projeto Firebase. Utilize "Continuar com Google" acima para acesso imediato ou ative E-mail/Senha em Firebase Console → Authentication → Sign-in method.'
+          'O login por E-mail/Senha não está ativado no seu Firebase Console. Clique em "Continuar com Google" acima para entrar agora mesmo, ou ative "E-mail/senha" em Firebase Console → Authentication → Sign-in method.'
         );
       } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
         setError('E-mail ou senha inválidos. Verifique suas credenciais.');
@@ -208,147 +209,173 @@ export function AuthScreen({ theme, onToggleTheme }: AuthScreenProps) {
                 : 'Informe seu e-mail cadastrado para receber o link de redefinição.'}
           </p>
 
-          {/* Primary Google Sign-In */}
+          {/* Primary Google Sign-In (Ready immediately, zero extra config) */}
           <button
             type="button"
             disabled={loading}
             onClick={handleGoogleSignIn}
-            className="w-full flex items-center justify-center gap-3 px-4 py-3 text-sm font-semibold text-slate-900 dark:text-white bg-white dark:bg-[#2a1c58]/90 border border-purple-200 dark:border-purple-400/30 hover:bg-purple-50 dark:hover:bg-[#35246b] rounded-xl transition-colors disabled:opacity-60 shadow-sm"
+            className="w-full flex items-center justify-center gap-3 px-4 py-3.5 text-sm font-bold text-white btn-orange-cta rounded-xl transition-all disabled:opacity-60"
           >
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-              />
-              <path
-                fill="#34A853"
-                d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-              />
-            </svg>
+            <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                />
+              </svg>
+            </span>
             Continuar com Google
           </button>
 
-          <div className="flex items-center gap-3 my-6">
-            <div className="flex-1 h-px bg-purple-200 dark:bg-purple-400/20" />
-            <span className="text-xs text-slate-500 dark:text-purple-200/70">ou via e-mail</span>
-            <div className="flex-1 h-px bg-purple-200 dark:bg-purple-400/20" />
-          </div>
+          <p className="mt-2.5 text-center text-xs text-slate-500 dark:text-purple-200/70">
+            Acesso imediato com sua conta Google — não exige nenhuma credencial extra.
+          </p>
 
-          {/* Segmented Mode Control */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-purple-50 dark:bg-[#190f3a]/85 border border-purple-200 dark:border-purple-400/20 rounded-xl mb-5">
-            {(['login', 'register', 'reset'] as AuthTab[]).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => {
-                  setTab(item);
-                  setError('');
-                  setInfo('');
-                }}
-                className={`py-1.5 px-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
-                  tab === item
-                    ? 'nav-active-royal text-white'
-                    : 'text-slate-600 dark:text-purple-200/75 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {item === 'login' ? 'Entrar' : item === 'register' ? 'Cadastrar' : 'Recuperar'}
-              </button>
-            ))}
-          </div>
-
-          {error && (
-            <div className="mb-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-500/40 text-xs text-rose-700 dark:text-rose-200 leading-relaxed">
+          {error && !showEmailForm && (
+            <div className="mt-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-500/40 text-xs text-rose-700 dark:text-rose-200 leading-relaxed">
               {error}
             </div>
           )}
 
-          {info && (
-            <div className="mb-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/40 text-xs text-emerald-700 dark:text-emerald-200 flex items-start gap-2 leading-relaxed">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{info}</span>
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={() => {
+                setShowEmailForm((prev) => !prev);
+                setError('');
+                setInfo('');
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-slate-600 dark:text-purple-200/80 hover:text-slate-900 dark:hover:text-white border border-purple-200 dark:border-purple-400/20 rounded-xl bg-white/60 dark:bg-[#22154b]/70 transition-colors"
+            >
+              <Mail className="w-3.5 h-3.5 text-purple-500 dark:text-purple-300" />
+              {showEmailForm ? 'Ocultar opções de e-mail e senha' : 'Usar e-mail e senha (opcional)'}
+              {showEmailForm ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          {showEmailForm && (
+            <div className="mt-5 pt-5 border-t border-purple-200 dark:border-purple-400/20">
+              {/* Segmented Mode Control */}
+              <div className="grid grid-cols-3 gap-1 p-1 bg-purple-50 dark:bg-[#190f3a]/85 border border-purple-200 dark:border-purple-400/20 rounded-xl mb-5">
+                {(['login', 'register', 'reset'] as AuthTab[]).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => {
+                      setTab(item);
+                      setError('');
+                      setInfo('');
+                    }}
+                    className={`py-1.5 px-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
+                      tab === item
+                        ? 'nav-active-royal text-white'
+                        : 'text-slate-600 dark:text-purple-200/75 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {item === 'login' ? 'Entrar' : item === 'register' ? 'Cadastrar' : 'Recuperar'}
+                  </button>
+                ))}
+              </div>
+
+              {error && (
+                <div className="mb-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-500/40 text-xs text-rose-700 dark:text-rose-200 leading-relaxed">
+                  {error}
+                </div>
+              )}
+
+              {info && (
+                <div className="mb-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/40 text-xs text-emerald-700 dark:text-emerald-200 flex items-start gap-2 leading-relaxed">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{info}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleEmailSubmit} className="space-y-4">
+                {tab === 'register' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-purple-100/90 mb-1.5">
+                      Nome completo
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Seu nome ou empresa"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-[#2a1c58]/85 border border-purple-200 dark:border-purple-400/25 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/45 rounded-xl focus:outline-none focus:border-fuchsia-400"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-purple-100/90 mb-1.5">
+                    E-mail corporativo ou pessoal
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="voce@empresa.com.br"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white dark:bg-[#2a1c58]/85 border border-purple-200 dark:border-purple-400/25 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/45 rounded-xl focus:outline-none focus:border-fuchsia-400"
+                    />
+                  </div>
+                </div>
+
+                {tab !== 'reset' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-purple-100/90 mb-1.5">
+                      Senha
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Mínimo de 6 caracteres"
+                        className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white dark:bg-[#2a1c58]/85 border border-purple-200 dark:border-purple-400/25 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/45 rounded-xl focus:outline-none focus:border-fuchsia-400"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white nav-active-royal rounded-xl disabled:opacity-60"
+                >
+                  {tab === 'reset' ? (
+                    <>
+                      <KeyRound className="w-4 h-4" />
+                      Enviar link de recuperação
+                    </>
+                  ) : (
+                    <>
+                      {tab === 'login' ? 'Entrar com e-mail' : 'Criar conta'}
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
             </div>
           )}
-
-          <form onSubmit={handleEmailSubmit} className="space-y-4">
-            {tab === 'register' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-purple-100/90 mb-1.5">
-                  Nome completo
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Seu nome ou empresa"
-                  className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-[#2a1c58]/85 border border-purple-200 dark:border-purple-400/25 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/45 rounded-xl focus:outline-none focus:border-fuchsia-400"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-purple-100/90 mb-1.5">
-                E-mail corporativo ou pessoal
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@empresa.com.br"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white dark:bg-[#2a1c58]/85 border border-purple-200 dark:border-purple-400/25 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/45 rounded-xl focus:outline-none focus:border-fuchsia-400"
-                />
-              </div>
-            </div>
-
-            {tab !== 'reset' && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-purple-100/90 mb-1.5">
-                  Senha
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo de 6 caracteres"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white dark:bg-[#2a1c58]/85 border border-purple-200 dark:border-purple-400/25 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/45 rounded-xl focus:outline-none focus:border-fuchsia-400"
-                  />
-                </div>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white btn-orange-cta rounded-xl disabled:opacity-60"
-            >
-              {tab === 'reset' ? (
-                <>
-                  <KeyRound className="w-4 h-4" />
-                  Enviar link de recuperação
-                </>
-              ) : (
-                <>
-                  {tab === 'login' ? 'Entrar na plataforma' : 'Criar conta'}
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
         </div>
 
         <div className="flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-purple-200/70">
